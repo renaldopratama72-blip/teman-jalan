@@ -29,22 +29,38 @@ async function os(name: string, mode: IDBTransactionMode = 'readonly') {
   return (await open()).transaction(name, mode).objectStore(name)
 }
 
-// Cadangan di memori kalau IndexedDB tidak tersedia (mis. mode privat atau halaman di dalam sandbox).
-// Data tetap bisa dipakai, tapi hilang saat halaman ditutup.
+// Cadangan di memori hanya kalau IndexedDB memang tidak bisa dibuka (mis. mode privat atau sandbox).
+// Data tetap bisa dipakai, tapi hilang saat halaman ditutup. Gagal pada satu operasi TIDAK
+// memindahkan semua penyimpanan ke memori: errornya diteruskan supaya kelihatan.
 const mem = { users: new Map<string, User>(), trips: new Map<string, unknown>(), photos: new Map<string, PhotoRecord>() }
 let memOnly = false
 export const isMemoryOnly = () => memOnly
 
-async function idb<T>(fn: () => Promise<T>, fallback: () => T): Promise<T> {
-  if (!memOnly) {
-    try {
-      if (typeof indexedDB === 'undefined') throw new Error('no idb')
-      return await fn()
-    } catch {
-      memOnly = true
-    }
+async function available() {
+  if (memOnly) return false
+  try {
+    if (typeof indexedDB === 'undefined') throw new Error('no idb')
+    await open()
+    return true
+  } catch {
+    memOnly = true
+    return false
   }
-  return fallback()
+}
+
+async function idb<T>(fn: () => Promise<T>, fallback: () => T): Promise<T> {
+  return (await available()) ? fn() : fallback()
+}
+
+// Safari/iOS kadang gagal menyimpan Blob di IndexedDB, jadi foto disimpan sebagai ArrayBuffer.
+type StoredPhoto = Omit<PhotoRecord, 'blob'> & { blob?: Blob; bytes?: ArrayBuffer; type?: string }
+
+async function toStored({ blob, ...rest }: PhotoRecord): Promise<StoredPhoto> {
+  return { ...rest, bytes: await blob.arrayBuffer(), type: blob.type || 'image/jpeg' }
+}
+
+function fromStored({ bytes, type, blob, ...rest }: StoredPhoto): PhotoRecord {
+  return { ...rest, blob: blob ?? new Blob([bytes ?? new ArrayBuffer(0)], { type: type || 'image/jpeg' }) }
 }
 
 const idbOnly = {
@@ -55,8 +71,11 @@ const idbOnly = {
   putMeta: async (key: string, v: unknown) => req((await os('trips', 'readwrite')).put(v, key)),
   putTrip: async (username: string, d: TripData) => req((await os('trips', 'readwrite')).put(d, username)),
   userPhotos: async (username: string) =>
-    req<PhotoRecord[]>((await os('photos')).index('byUser').getAll(username)),
-  putPhoto: async (p: PhotoRecord) => req((await os('photos', 'readwrite')).put(p)),
+    (await req<StoredPhoto[]>((await os('photos')).index('byUser').getAll(username))).map(fromStored),
+  putPhoto: async (p: PhotoRecord) => {
+    const rec = await toStored(p) // baca bytes dulu, transaksi IndexedDB tidak boleh menunggu
+    return req((await os('photos', 'readwrite')).put(rec))
+  },
   deletePhoto: async (id: string) => req((await os('photos', 'readwrite')).delete(id)),
 }
 

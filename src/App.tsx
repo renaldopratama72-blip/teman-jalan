@@ -26,7 +26,7 @@ export default function App() {
 }
 
 function Shell() {
-  const { ready, user, sync } = useStore()
+  const { ready, user, sync, saveError, memoryOnly } = useStore()
   const [tab, id] = useRoute()
   const online = useOnline()
   useEffect(() => {
@@ -46,6 +46,10 @@ function Shell() {
           : sync.status === 'synced' && sync.partners.length ? <span className="badge">🤝 {sync.partners.map((m) => m.name).join(', ')}</span>
           : null}
       </header>
+      {memoryOnly && (
+        <p className="save-warn">⚠️ Browser ini tidak mengizinkan penyimpanan, jadi data hilang saat aplikasi ditutup. Buka lewat Safari/Chrome biasa (bukan mode privat), di renaldopratama72-blip.github.io/teman-jalan.</p>
+      )}
+      {saveError && <p className="save-warn">⚠️ {saveError}</p>}
       <main>
         {current[0] === 'jadwal' && <Schedule />}
         {current[0] === 'tempat' && (id ? <PlaceDetail id={id} key={id} /> : <Places />)}

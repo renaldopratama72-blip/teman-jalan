@@ -1,7 +1,7 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import * as auth from './lib/auth'
-import { db } from './lib/db'
+import { db, isMemoryOnly } from './lib/db'
 import { nowIso, uid } from './lib/id'
 import { compressImage } from './lib/photos'
 import { emailOf, supabase } from './lib/supabase'
@@ -49,15 +49,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     syncTimer.current = window.setTimeout(() => syncNowRef.current(), ms)
   }, [])
 
-  const saveSoon = useCallback(() => {
-    const name = userRef.current?.username
-    if (!name) return
+  const [saveError, setSaveError] = useState<string>()
+  const dirty = useRef(false)
+
+  /** Tulis data sekarang juga. Nilainya diambil saat dipanggil, jadi aman dipakai tepat sebelum keluar. */
+  const flushSave = useCallback(async () => {
     clearTimeout(saveTimer.current)
-    saveTimer.current = window.setTimeout(() => {
-      db.putTrip(name, dataRef.current)
-      if (metaRef.current) db.putMeta(metaKey(name), metaRef.current)
-    }, 250)
+    const name = userRef.current?.username
+    if (!dirty.current || !name) return
+    dirty.current = false
+    const trip = dataRef.current
+    const meta = metaRef.current
+    try {
+      await db.putTrip(name, trip)
+      if (meta) await db.putMeta(metaKey(name), meta)
+      setSaveError(undefined)
+    } catch (e) {
+      dirty.current = userRef.current?.username === name
+      setSaveError(`Gagal menyimpan di HP: ${(e as Error)?.message || e}`)
+    }
   }, [])
+
+  const saveSoon = useCallback(() => {
+    if (!userRef.current) return
+    dirty.current = true
+    clearTimeout(saveTimer.current)
+    saveTimer.current = window.setTimeout(() => void flushSave(), 250)
+  }, [flushSave])
 
   const enqueue = useCallback((keys: string[]) => {
     const m = metaRef.current
@@ -263,17 +281,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) return
     const kick = () => scheduleSync(200)
-    const vis = () => document.visibilityState === 'visible' && kick()
+    const vis = () => (document.visibilityState === 'visible' ? kick() : void flushSave())
+    const hide = () => void flushSave()
+    addEventListener('pagehide', hide)
     addEventListener('online', kick)
     addEventListener('offline', () => setSync((s) => (metaRef.current ? { ...s, status: 'offline' } : s)))
     document.addEventListener('visibilitychange', vis)
     const t = setInterval(() => document.visibilityState === 'visible' && syncNowRef.current(), 60_000)
     return () => {
+      removeEventListener('pagehide', hide)
       removeEventListener('online', kick)
       document.removeEventListener('visibilitychange', vis)
       clearInterval(t)
     }
-  }, [user, scheduleSync])
+  }, [user, scheduleSync, flushSave])
 
   const update = useCallback((fn: (d: TripData) => TripData) => {
     const prev = dataRef.current
@@ -284,7 +305,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [commit, enqueue])
 
   const store: Store = {
-    ready, user, data, photos, sync, update,
+    ready, user, data, photos, sync, update, saveError, memoryOnly: isMemoryOnly(), flush: flushSave,
     syncNow: () => scheduleSync(0),
     async login(username, password) {
       const name = auth.normUsername(username)
@@ -302,10 +323,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     async register(n, u, p) {
       const created = await auth.register(n, u, p)
-      await db.putTrip(created.username, emptyTrip())
+      await auth.ensureTrip(created.username)
       await loadUser(created)
     },
-    logout() {
+    async logout() {
+      await flushSave()
       stopSync()
       supabase.auth.signOut({ scope: 'local' }).catch(() => {})
       try { localStorage.removeItem(SESSION) } catch { /* sandbox tanpa storage */ }
@@ -320,11 +342,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async addPhotos(placeId, files) {
       if (!user) return
       const added: PhotoRecord[] = []
-      for (const f of Array.from(files)) {
-        if (!f.type.startsWith('image/')) continue
-        const rec: PhotoRecord = { id: uid(), userId: user.username, placeId, by: user.username, blob: await compressImage(f), createdAt: nowIso() }
-        await db.putPhoto(rec)
-        added.push(rec)
+      try {
+        for (const f of Array.from(files)) {
+          if (!f.type.startsWith('image/')) continue
+          const rec: PhotoRecord = { id: uid(), userId: user.username, placeId, by: user.username, blob: await compressImage(f), createdAt: nowIso() }
+          await db.putPhoto(rec)
+          added.push(rec)
+        }
+      } catch (e) {
+        setSaveError(`Foto gagal disimpan: ${(e as Error)?.message || e}`)
       }
       setPhotos((m) => ({ ...m, [placeId]: [...(m[placeId] ?? []), ...added.map(toView)] }))
       enqueue(added.map((r) => keyOf('photo', r.id)))
@@ -357,6 +383,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       for (const p of list) await db.putPhoto({ ...p, userId: user.username, by: p.by ?? user.username })
       enqueue([...old.map((p) => keyOf('photo', p.id)), ...list.map((p) => keyOf('photo', p.id))])
       update(() => normalizeTrip(next, user))
+      await flushSave()
       await reloadPhotos(user.username)
     },
   }

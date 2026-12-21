@@ -13,7 +13,13 @@ export type Store = {
   sync: SyncState
   login(username: string, password: string): Promise<void>
   register(name: string, username: string, password: string): Promise<void>
-  logout(): void
+  logout(): Promise<void>
+  /** Pesan kalau penyimpanan di HP gagal. */
+  saveError?: string
+  /** Browser tidak mengizinkan penyimpanan: data hilang saat halaman ditutup. */
+  memoryOnly: boolean
+  /** Simpan perubahan terakhir ke HP sekarang juga. */
+  flush(): Promise<void>
   update(fn: (d: TripData) => TripData): void
   syncNow(): void
   addPhotos(placeId: string, files: FileList | File[]): Promise<void>

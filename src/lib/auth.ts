@@ -24,6 +24,11 @@ export async function register(name: string, username: string, password: string)
   return user
 }
 
+/** Buat perjalanan kosong hanya kalau belum ada: data lama di HP tidak boleh tertimpa. */
+export async function ensureTrip(username: string) {
+  if (!(await db.getTrip(username))) await db.putTrip(username, emptyTrip())
+}
+
 export async function login(username: string, password: string): Promise<User> {
   const u = normUsername(username)
   const local = await db.getUser(u)
@@ -33,7 +38,7 @@ export async function login(username: string, password: string): Promise<User> {
   if (!user || user.hash !== hashPassword(password, user.salt)) throw new Error('Username atau kata sandi salah')
   if (!local) {
     await db.putUser(user)
-    await db.putTrip(u, emptyTrip())
+    await ensureTrip(u)
   } else if (seed && (local.hash !== seed.hash || local.salt !== seed.salt)) {
     await db.putUser({ ...local, salt: seed.salt, hash: seed.hash })
   }
@@ -53,6 +58,6 @@ export async function adoptRemote(username: string, password: string, name?: str
     createdAt: local?.createdAt ?? nowIso(),
   }
   await db.putUser(user)
-  if (!local) await db.putTrip(u, emptyTrip())
+  await ensureTrip(u)
   return user
 }

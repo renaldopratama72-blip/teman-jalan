@@ -163,3 +163,12 @@ label.btn.secondary { color: var(--brand); }
 .sync-synced { color: var(--ok); }
 .sync-error, .sync-relogin { color: var(--danger); }
 .impression { border-left: 4px solid #f59e0b; }
+
+.save-warn {
+  margin: 0;
+  padding: 8px 14px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 13px;
+  line-height: 1.4;
+}

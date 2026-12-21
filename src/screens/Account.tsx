@@ -6,7 +6,7 @@ import type { SyncState } from '../storeContext'
 import { useStore } from '../storeContext'
 
 export function Account() {
-  const { user, data, photos, update, logout, replaceAll, sync, syncNow } = useStore()
+  const { user, data, photos, update, logout, replaceAll, sync, syncNow, flush } = useStore()
   const [year, setYear] = useState(() => new Date().getFullYear())
   const [busy, setBusy] = useState('')
   const [report, setReport] = useState<ImportReport | null>(null)
@@ -56,6 +56,7 @@ export function Account() {
               const { importXlsx } = await import('../lib/importXlsx')
               const res = await importXlsx(file, data, year)
               update(() => res.data)
+              await flush()
               setReport(res.report)
             })
           }} />
@@ -106,7 +107,7 @@ const STATUS: Record<SyncState['status'], string> = {
   local: 'Hanya di HP ini',
 }
 
-function TravelBuddy({ sync, syncNow, logout }: { sync: SyncState; syncNow(): void; logout(): void }) {
+function TravelBuddy({ sync, syncNow, logout }: { sync: SyncState; syncNow(): void; logout(): Promise<void> }) {
   if (sync.status === 'local' && !sync.partners.length)
     return (
       <div className="card buddy">
