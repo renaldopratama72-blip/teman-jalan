@@ -15,7 +15,7 @@ export default defineConfig({
       manifest: {
         name: 'Teman Jalan – Travel Planner',
         short_name: 'Teman Jalan',
-        description: 'Itinerary, checklist barang, dan catatan pengeluaran perjalanan — bisa dipakai offline.',
+        description: 'Jadwal jalan-jalan tanpa jam bentrok, peta daerah yang sudah dikunjungi, foto, serta kesan & pesan tiap tempat.',
         lang: 'id',
         theme_color: '#0f766e',
         background_color: '#f8fafc',
@@ -27,7 +27,15 @@ export default defineConfig({
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png}'] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png}'],
+        // Potongan peta yang pernah dibuka disimpan, jadi peta tetap tampil saat sinyal hilang.
+        runtimeCaching: [{
+          urlPattern: /^https:\/\/tile\.openstreetmap\.org\//,
+          handler: 'CacheFirst',
+          options: { cacheName: 'peta', expiration: { maxEntries: 400, maxAgeSeconds: 30 * 24 * 3600 }, cacheableResponse: { statuses: [0, 200] } },
+        }],
+      },
     }),
   ],
 })
