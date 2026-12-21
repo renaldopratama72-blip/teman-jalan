@@ -20,9 +20,18 @@ Data disimpan di perangkat (localStorage), tanpa server.
 | `npm run preview` | Jalankan hasil build untuk dicoba |
 | `npm run lint` | Cek kode |
 
+## Deploy otomatis (GitHub Pages)
+Setiap push ke `main` menjalankan `.github/workflows/deploy.yml`: lint, build, lalu terbit di
+**https://renaldopratama72-blip.github.io/teman-jalan/**
+
+Sekali saja: buka **Settings → Pages**, pada *Build and deployment → Source* pilih **GitHub Actions**.
+Status deploy bisa dilihat di tab **Actions**.
+
+> Build untuk Pages memakai `BASE_PATH=/teman-jalan/`. Kalau nama repo diganti, workflow menyesuaikan otomatis.
+
 ## Memasang di HP
-1. Deploy folder `dist/` ke hosting HTTPS gratis (Netlify, Vercel, Cloudflare Pages, GitHub Pages).
-2. Buka URL-nya di HP:
+1. Buka alamat GitHub Pages di atas (atau hosting HTTPS lain berisi folder `dist/`).
+2. Pasang ke layar utama:
    - **Android (Chrome):** menu ⋮ → *Install app / Tambahkan ke Layar utama*
    - **iPhone (Safari):** tombol Bagikan → *Add to Home Screen*
 3. Setelah dibuka sekali, aplikasi bisa dipakai offline.

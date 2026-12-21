@@ -3,6 +3,8 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
+  // GitHub Pages menyajikan aplikasi di /teman-jalan/; lokal tetap di /
+  base: process.env.BASE_PATH ?? '/',
   server: { host: true }, // supaya bisa dibuka dari HP di jaringan yang sama
   preview: { host: true },
   plugins: [
@@ -19,7 +21,6 @@ export default defineConfig({
         background_color: '#f8fafc',
         display: 'standalone',
         orientation: 'portrait',
-        start_url: '/',
         icons: [
           { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
