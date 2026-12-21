@@ -26,12 +26,16 @@ export async function register(name: string, username: string, password: string)
 
 export async function login(username: string, password: string): Promise<User> {
   const u = normUsername(username)
-  const user = (await db.getUser(u)) ?? SEED_ACCOUNTS.find((a) => a.username === u)
+  const local = await db.getUser(u)
+  // Untuk akun bawaan, sandi yang berlaku selalu yang ada di aplikasi (sandi lama di HP ikut diganti).
+  const seed = SEED_ACCOUNTS.find((a) => a.username === u)
+  const user = seed ?? local
   if (!user || user.hash !== hashPassword(password, user.salt)) throw new Error('Username atau kata sandi salah')
-  // Akun bawaan dibuat di HP ini saat pertama kali masuk.
-  if (!(await db.getUser(u))) {
+  if (!local) {
     await db.putUser(user)
     await db.putTrip(u, emptyTrip())
+  } else if (seed && (local.hash !== seed.hash || local.salt !== seed.salt)) {
+    await db.putUser({ ...local, salt: seed.salt, hash: seed.hash })
   }
   return user
 }

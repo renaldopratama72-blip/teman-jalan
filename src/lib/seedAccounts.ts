@@ -5,15 +5,15 @@ export const SEED_ACCOUNTS: User[] = [
   {
     username: 'renaldo',
     name: 'Renaldo',
-    salt: '8d1da2bf24afcf9e8052488c361e6861',
-    hash: '6f8b8970c3785a44b888b045b461921bd09408659421a3ea0ccb8ef11a0caa59',
+    salt: '80aa48adc62d0b503d689132c65c5bdb',
+    hash: 'e0808b89c0b4f57ecb8be2a2d6f3f8b8e0afc75b4374d90d0e2ad4cec7575857',
     createdAt: '2026-12-21T00:00:00.000Z'
   },
   {
     username: 'fauzan',
     name: 'Fauzan',
-    salt: 'a72769ded2b21d19f59cf78358ca77b4',
-    hash: 'a3f32b193c6e78f199b9b170d452d62c33ff881bafd463192f3dd34580ab596a',
+    salt: '6df612224986c48d9b165face794dbe6',
+    hash: '0b8005842c070b77697d210849df3e1044e5dbc82684ad913653b18b2d969ea5',
     createdAt: '2026-12-21T00:00:00.000Z'
   }
 ]
