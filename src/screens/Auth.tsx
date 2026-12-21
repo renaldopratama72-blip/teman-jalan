@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { isMemoryOnly } from '../lib/db'
 import { useStore } from '../storeContext'
 
 export function Auth() {
@@ -46,6 +47,7 @@ export function Auth() {
         {err && <p className="error">{err}</p>}
         <button disabled={busy}>{busy ? 'Sebentar…' : mode === 'masuk' ? 'Masuk' : 'Buat akun'}</button>
       </form>
+      {isMemoryOnly() && <p className="error small center">Browser ini tidak mengizinkan penyimpanan, jadi data hanya bertahan sampai halaman ditutup.</p>}
       <p className="muted small center">Akun dan data tersimpan di HP ini. Beberapa orang bisa punya akun sendiri di HP yang sama.</p>
     </div>
   )

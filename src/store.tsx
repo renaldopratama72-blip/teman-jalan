@@ -22,6 +22,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<TripData>(emptyTrip)
   const [photos, setPhotos] = useState<Record<string, PhotoView[]>>({})
   const saveTimer = useRef<number | undefined>(undefined)
+  const currentUser = useRef<string | null>(null)
 
   const loadUser = useCallback(async (u: User) => {
     const trip = { ...emptyTrip(), ...(await db.getTrip(u.username)) }
@@ -32,16 +33,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setPhotos(groupPhotos(await db.userPhotos(u.username)))
     setData(trip)
     setUser(u)
-    localStorage.setItem(SESSION, u.username)
+    currentUser.current = u.username
+    try { localStorage.setItem(SESSION, u.username) } catch { /* sandbox tanpa storage */ }
     navigator.storage?.persist?.()
   }, [])
 
   useEffect(() => {
-    const s = localStorage.getItem(SESSION)
+    let s: string | null = null
+    try { s = localStorage.getItem(SESSION) } catch { /* sandbox tanpa storage */ }
     ;(async () => {
-      const u = s ? await db.getUser(s) : undefined
-      if (u) await loadUser(u)
-      setReady(true)
+      try {
+        const u = s ? await db.getUser(s) : undefined
+        if (u) await loadUser(u)
+      } finally {
+        setReady(true)
+      }
     })()
   }, [loadUser])
 
@@ -49,7 +55,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((prev) => {
       const next = fn(prev)
       clearTimeout(saveTimer.current)
-      const name = localStorage.getItem(SESSION)
+      const name = currentUser.current
       if (name) saveTimer.current = window.setTimeout(() => db.putTrip(name, next), 250)
       return next
     })
@@ -64,7 +70,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await loadUser(user)
     },
     logout() {
-      localStorage.removeItem(SESSION)
+      try { localStorage.removeItem(SESSION) } catch { /* sandbox tanpa storage */ }
+      currentUser.current = null
       setUser(null)
       setData(emptyTrip())
       setPhotos({})

@@ -29,7 +29,25 @@ async function os(name: string, mode: IDBTransactionMode = 'readonly') {
   return (await open()).transaction(name, mode).objectStore(name)
 }
 
-export const db = {
+// Cadangan di memori kalau IndexedDB tidak tersedia (mis. mode privat atau halaman di dalam sandbox).
+// Data tetap bisa dipakai, tapi hilang saat halaman ditutup.
+const mem = { users: new Map<string, User>(), trips: new Map<string, TripData>(), photos: new Map<string, PhotoRecord>() }
+let memOnly = false
+export const isMemoryOnly = () => memOnly
+
+async function idb<T>(fn: () => Promise<T>, fallback: () => T): Promise<T> {
+  if (!memOnly) {
+    try {
+      if (typeof indexedDB === 'undefined') throw new Error('no idb')
+      return await fn()
+    } catch {
+      memOnly = true
+    }
+  }
+  return fallback()
+}
+
+const idbOnly = {
   getUser: async (username: string) => req<User | undefined>((await os('users')).get(username)),
   putUser: async (u: User) => req((await os('users', 'readwrite')).put(u)),
   getTrip: async (username: string) => req<TripData | undefined>((await os('trips')).get(username)),
@@ -38,6 +56,16 @@ export const db = {
     req<PhotoRecord[]>((await os('photos')).index('byUser').getAll(username)),
   putPhoto: async (p: PhotoRecord) => req((await os('photos', 'readwrite')).put(p)),
   deletePhoto: async (id: string) => req((await os('photos', 'readwrite')).delete(id)),
+}
+
+export const db = {
+  getUser: (u: string) => idb(() => idbOnly.getUser(u), () => mem.users.get(u)),
+  putUser: (u: User) => idb(() => idbOnly.putUser(u), () => void mem.users.set(u.username, u)),
+  getTrip: (u: string) => idb(() => idbOnly.getTrip(u), () => mem.trips.get(u)),
+  putTrip: (u: string, d: TripData) => idb(() => idbOnly.putTrip(u, d), () => void mem.trips.set(u, d)),
+  userPhotos: (u: string) => idb(() => idbOnly.userPhotos(u), () => [...mem.photos.values()].filter((p) => p.userId === u)),
+  putPhoto: (p: PhotoRecord) => idb(() => idbOnly.putPhoto(p), () => void mem.photos.set(p.id, p)),
+  deletePhoto: (id: string) => idb(() => idbOnly.deletePhoto(id), () => void mem.photos.delete(id)),
   async deleteUserPhotos(username: string, placeId?: string) {
     for (const p of await db.userPhotos(username)) if (!placeId || p.placeId === placeId) await db.deletePhoto(p.id)
   },
