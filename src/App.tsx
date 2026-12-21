@@ -26,7 +26,7 @@ export default function App() {
 }
 
 function Shell() {
-  const { ready, user } = useStore()
+  const { ready, user, sync } = useStore()
   const [tab, id] = useRoute()
   const online = useOnline()
   useEffect(() => {
@@ -40,7 +40,11 @@ function Shell() {
     <div className={`app ${current[0] === 'peta' ? 'full' : ''}`}>
       <header>
         <h1>{current[2]}</h1>
-        {!online && <span className="badge">Offline</span>}
+        {!online ? <span className="badge">Offline</span>
+          : sync.status === 'syncing' ? <span className="badge">⟳ Sinkron…</span>
+          : sync.status === 'error' ? <span className="badge">⚠️ Belum tersinkron</span>
+          : sync.status === 'synced' && sync.partners.length ? <span className="badge">🤝 {sync.partners.map((m) => m.name).join(', ')}</span>
+          : null}
       </header>
       <main>
         {current[0] === 'jadwal' && <Schedule />}

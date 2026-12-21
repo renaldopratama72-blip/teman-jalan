@@ -155,3 +155,11 @@ label.btn.secondary { color: var(--brand); }
 .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px; gap: 4px; }
 .seg button { background: none; color: var(--muted); border-radius: 10px; }
 .seg button.on { background: var(--brand); color: #fff; }
+
+/* teman jalan */
+.buddy-people { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
+.buddy-person { display: flex; align-items: center; gap: 8px; }
+.avatar.sm { width: 32px; height: 32px; font-size: .95rem; }
+.sync-synced { color: var(--ok); }
+.sync-error, .sync-relogin { color: var(--danger); }
+.impression { border-left: 4px solid #f59e0b; }

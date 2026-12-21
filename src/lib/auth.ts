@@ -39,3 +39,20 @@ export async function login(username: string, password: string): Promise<User> {
   }
   return user
 }
+
+/** Masuk berhasil di server tapi belum/beda di HP ini: simpan sandi untuk masuk offline berikutnya. */
+export async function adoptRemote(username: string, password: string, name?: string): Promise<User> {
+  const u = normUsername(username)
+  const local = await db.getUser(u)
+  const salt = uid(16)
+  const user: User = {
+    username: u,
+    name: local?.name ?? name ?? SEED_ACCOUNTS.find((a) => a.username === u)?.name ?? u,
+    salt,
+    hash: hashPassword(password, salt),
+    createdAt: local?.createdAt ?? nowIso(),
+  }
+  await db.putUser(user)
+  if (!local) await db.putTrip(u, emptyTrip())
+  return user
+}

@@ -38,6 +38,9 @@ export function Places() {
           const a = areaById(data, p.areaId)
           const thumb = photos[p.id]?.[0]
           const n = data.stops.filter((s) => s.placeId === p.id).length
+          const rated = data.impressions.filter((i) => i.placeId === p.id && i.rating)
+          const rating = rated.length ? Math.round(rated.reduce((a, i) => a + i.rating!, 0) / rated.length) : 0
+          const notes = data.impressions.filter((i) => i.placeId === p.id && (i.kesan || i.pesan)).length
           return (
             <li key={p.id} className="card place-item" onClick={() => go(`tempat/${p.id}`)}>
               <div className="thumb">{thumb ? <img src={thumb.url} alt="" /> : <span>📍</span>}</div>
@@ -47,7 +50,8 @@ export function Places() {
                 <span className="tags">
                   {p.visited && <em className="tag ok">✓ {p.visitedAt ? fmtDate(p.visitedAt, { day: 'numeric', month: 'short', year: 'numeric' }) : 'dikunjungi'}</em>}
                   {(photos[p.id]?.length ?? 0) > 0 && <em className="tag">📷 {photos[p.id].length}</em>}
-                  {p.rating ? <Stars value={p.rating} /> : null}
+                  {notes > 0 && <em className="tag">💬 {notes}</em>}
+                  {rating ? <Stars value={rating} /> : null}
                 </span>
               </div>
             </li>

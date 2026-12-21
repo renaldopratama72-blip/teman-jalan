@@ -31,7 +31,7 @@ async function os(name: string, mode: IDBTransactionMode = 'readonly') {
 
 // Cadangan di memori kalau IndexedDB tidak tersedia (mis. mode privat atau halaman di dalam sandbox).
 // Data tetap bisa dipakai, tapi hilang saat halaman ditutup.
-const mem = { users: new Map<string, User>(), trips: new Map<string, TripData>(), photos: new Map<string, PhotoRecord>() }
+const mem = { users: new Map<string, User>(), trips: new Map<string, unknown>(), photos: new Map<string, PhotoRecord>() }
 let memOnly = false
 export const isMemoryOnly = () => memOnly
 
@@ -51,6 +51,8 @@ const idbOnly = {
   getUser: async (username: string) => req<User | undefined>((await os('users')).get(username)),
   putUser: async (u: User) => req((await os('users', 'readwrite')).put(u)),
   getTrip: async (username: string) => req<TripData | undefined>((await os('trips')).get(username)),
+  getMeta: async <T>(key: string) => req<T | undefined>((await os('trips')).get(key)),
+  putMeta: async (key: string, v: unknown) => req((await os('trips', 'readwrite')).put(v, key)),
   putTrip: async (username: string, d: TripData) => req((await os('trips', 'readwrite')).put(d, username)),
   userPhotos: async (username: string) =>
     req<PhotoRecord[]>((await os('photos')).index('byUser').getAll(username)),
@@ -61,7 +63,10 @@ const idbOnly = {
 export const db = {
   getUser: (u: string) => idb(() => idbOnly.getUser(u), () => mem.users.get(u)),
   putUser: (u: User) => idb(() => idbOnly.putUser(u), () => void mem.users.set(u.username, u)),
-  getTrip: (u: string) => idb(() => idbOnly.getTrip(u), () => mem.trips.get(u)),
+  getTrip: (u: string) => idb(() => idbOnly.getTrip(u), () => mem.trips.get(u) as TripData | undefined),
+  /** Data tambahan (mis. status sinkron) di store yang sama, dengan kunci sendiri. */
+  getMeta: <T>(key: string) => idb(() => idbOnly.getMeta<T>(key), () => mem.trips.get(key) as T | undefined),
+  putMeta: (key: string, v: unknown) => idb(() => idbOnly.putMeta(key, v), () => void mem.trips.set(key, v)),
   putTrip: (u: string, d: TripData) => idb(() => idbOnly.putTrip(u, d), () => void mem.trips.set(u, d)),
   userPhotos: (u: string) => idb(() => idbOnly.userPhotos(u), () => [...mem.photos.values()].filter((p) => p.userId === u)),
   putPhoto: (p: PhotoRecord) => idb(() => idbOnly.putPhoto(p), () => void mem.photos.set(p.id, p)),

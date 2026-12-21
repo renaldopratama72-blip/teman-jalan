@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { areaStatus } from '../lib/areas'
 import { exportBackup, readBackup } from '../lib/backup'
 import type { ImportReport } from '../lib/importSheets'
+import type { SyncState } from '../storeContext'
 import { useStore } from '../storeContext'
 
 export function Account() {
-  const { user, data, photos, update, logout, replaceAll } = useStore()
+  const { user, data, photos, update, logout, replaceAll, sync, syncNow } = useStore()
   const [year, setYear] = useState(() => new Date().getFullYear())
   const [busy, setBusy] = useState('')
   const [report, setReport] = useState<ImportReport | null>(null)
@@ -28,6 +29,8 @@ export function Account() {
           <span className="muted">@{user!.username}</span>
         </div>
       </div>
+      <TravelBuddy sync={sync} syncNow={syncNow} logout={logout} />
+
       <div className="stats">
         <div className="card"><b>{data.places.filter((p) => p.visited).length}</b><span>tempat dikunjungi</span></div>
         <div className="card"><b>{visitedAreas}</b><span>daerah</span></div>
@@ -91,5 +94,44 @@ export function Account() {
       {err && <p className="error">{err}</p>}
       <button className="danger" onClick={logout}>Keluar</button>
     </section>
+  )
+}
+
+const STATUS: Record<SyncState['status'], string> = {
+  synced: '✓ Tersinkron',
+  syncing: '⟳ Menyinkronkan…',
+  offline: '📴 Offline — perubahan dikirim saat ada sinyal',
+  error: '⚠️ Sinkron gagal, dicoba lagi otomatis',
+  relogin: '🔑 Keluar lalu masuk lagi untuk menyambung ke teman jalan',
+  local: 'Hanya di HP ini',
+}
+
+function TravelBuddy({ sync, syncNow, logout }: { sync: SyncState; syncNow(): void; logout(): void }) {
+  if (sync.status === 'local' && !sync.partners.length)
+    return (
+      <div className="card buddy">
+        <h3>Teman jalan</h3>
+        <p className="muted small">{sync.message ?? 'Akun ini belum tersambung ke perjalanan bersama, jadi datanya hanya ada di HP ini.'}</p>
+      </div>
+    )
+  return (
+    <div className="card buddy">
+      <div className="section-head">
+        <h3>🤝 Teman jalan</h3>
+        {sync.status === 'relogin' ? <button className="small" onClick={logout}>Masuk lagi</button> : <button className="small secondary" onClick={syncNow} disabled={sync.status === 'syncing'}>Sinkronkan</button>}
+      </div>
+      <div className="buddy-people">
+        {sync.partners.map((m) => (
+          <div key={m.id} className="buddy-person"><span className="avatar sm">{m.name.slice(0, 1).toUpperCase()}</span><b>{m.name}</b><span className="muted small">@{m.username}</span></div>
+        ))}
+      </div>
+      {sync.tripName && <p className="small">Perjalanan: <b>{sync.tripName}</b></p>}
+      <p className={`small sync-${sync.status}`}>
+        {STATUS[sync.status]}
+        {sync.status === 'synced' && sync.lastSync ? ` · ${new Date(sync.lastSync).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}` : ''}
+        {sync.pending > 0 && sync.status !== 'synced' ? ` · ${sync.pending} perubahan menunggu` : ''}
+      </p>
+      <p className="muted small">Jadwal, tempat, daerah, foto, serta kesan & pesan kalian berdua tersimpan bersama.</p>
+    </div>
   )
 }

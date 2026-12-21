@@ -7,10 +7,10 @@ import { todayIso } from '../lib/id'
 import { byTime, fmtDate } from '../lib/time'
 import { back } from '../router'
 import { useStore } from '../storeContext'
-import type { Place, PhotoView } from '../types'
+import type { Impression, Place, PhotoView } from '../types'
 
 export function PlaceDetail({ id }: { id: string }) {
-  const { data, photos, update, addPhotos, removePhoto, deletePlace } = useStore()
+  const { data, photos, update, addPhotos, removePhoto, deletePlace, user, sync } = useStore()
   const p = data.places.find((x) => x.id === id)
   const fileRef = useRef<HTMLInputElement>(null)
   const [viewing, setViewing] = useState<PhotoView | null>(null)
@@ -23,6 +23,16 @@ export function PlaceDetail({ id }: { id: string }) {
   const stops = data.stops.filter((s) => s.placeId === id).sort(byTime)
   const area = areaById(data, p.areaId)
   const q = placeQuery(data, p)
+  const myId = `${id}:${user!.username}`
+  const mine = data.impressions.find((i) => i.id === myId)
+  const others = data.impressions.filter((i) => i.placeId === id && i.id !== myId && (i.kesan || i.pesan || i.rating))
+  const nameOf = (u?: string) => (u === user!.username ? 'kamu' : (sync.partners.find((m) => m.username === u)?.name ?? data.impressions.find((i) => i.user === u)?.name ?? u))
+  const setMine = (patch: Partial<Impression>) =>
+    update((d) => {
+      const cur = d.impressions.find((i) => i.id === myId) ?? { id: myId, placeId: id, user: user!.username, name: user!.name, updatedAt: '' }
+      const next = { ...cur, ...patch, name: user!.name, updatedAt: new Date().toISOString() }
+      return { ...d, impressions: [...d.impressions.filter((i) => i.id !== myId), next] }
+    })
 
   function checkIn() {
     if (!navigator.geolocation) return alert('HP ini tidak mendukung lokasi')
@@ -94,10 +104,21 @@ export function PlaceDetail({ id }: { id: string }) {
       </div>
 
       <div className="card form">
-        <div className="section-head"><h3>Kesan & pesan</h3><Stars value={p.rating} onChange={(v) => set({ rating: v })} /></div>
-        <label>Kesan<textarea rows={3} value={p.kesan ?? ''} onChange={(e) => set({ kesan: e.target.value })} placeholder="Gimana rasanya di sini?" /></label>
-        <label>Pesan<textarea rows={3} value={p.pesan ?? ''} onChange={(e) => set({ pesan: e.target.value })} placeholder="Pesan untuk diri sendiri, teman jalan, atau yang mau ke sini" /></label>
+        <div className="section-head"><h3>Kesan & pesan {user!.name}</h3><Stars value={mine?.rating} onChange={(v) => setMine({ rating: v })} /></div>
+        <label>Kesan<textarea rows={3} value={mine?.kesan ?? ''} onChange={(e) => setMine({ kesan: e.target.value })} placeholder="Gimana rasanya di sini?" /></label>
+        <label>Pesan<textarea rows={3} value={mine?.pesan ?? ''} onChange={(e) => setMine({ pesan: e.target.value })} placeholder="Pesan untuk teman jalan, atau untuk yang mau ke sini" /></label>
       </div>
+
+      {others.map((o) => (
+        <div className="card impression" key={o.id}>
+          <div className="section-head"><h3>Kesan & pesan {o.name}</h3>{o.rating ? <Stars value={o.rating} /> : null}</div>
+          {o.kesan && <p className="pre"><b>Kesan:</b> {o.kesan}</p>}
+          {o.pesan && <p className="pre"><b>Pesan:</b> {o.pesan}</p>}
+        </div>
+      ))}
+      {others.length === 0 && sync.partners.length > 0 && (
+        <p className="muted small center">{sync.partners.map((m) => m.name).join(' & ')} belum menulis kesan di sini.</p>
+      )}
 
       <div className="card form">
         <h3>Catatan & referensi</h3>
@@ -135,7 +156,7 @@ export function PlaceDetail({ id }: { id: string }) {
       {viewing && (
         <Sheet title={p.name} onClose={() => setViewing(null)}>
           <img className="photo-full" src={viewing.url} alt="" />
-          <p className="muted small">Ditambahkan {new Date(viewing.createdAt).toLocaleString('id-ID')}</p>
+          <p className="muted small">Dari {nameOf(viewing.by)} · {new Date(viewing.createdAt).toLocaleString('id-ID')}</p>
           <div className="row">
             <a className="btn secondary" href={viewing.url} download={`${p.name}.jpg`}>Simpan</a>
             <button className="danger" onClick={async () => {
